@@ -8,15 +8,18 @@ mod win;
 
 use std::{
     env, process,
-    sync::{Arc, Mutex, MutexGuard, OnceLock},
+    sync::{
+        Arc, Mutex, MutexGuard, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
 use eframe::egui;
 
 use settings::Settings;
-use timer::{Command, Engine, Event};
+use timer::{Command, Engine, Event, WARN_BEFORE};
 use win::{Instance, Window};
 
 /// Something the user should know, shown in the window.
@@ -34,6 +37,8 @@ pub enum Notice {
 #[derive(Clone)]
 pub struct Shared {
     pub engine: Engine,
+    /// The window still has to be hidden after its first frame. Cleared by any request to show it.
+    pub start_hidden: Arc<AtomicBool>,
     settings: Arc<Mutex<Settings>>,
     notice: Arc<Mutex<Option<Notice>>>,
     window: Arc<OnceLock<(Window, egui::Context)>>,
@@ -43,6 +48,7 @@ impl Shared {
     fn new() -> Self {
         Self {
             engine: Engine::default(),
+            start_hidden: Arc::default(),
             settings: Arc::new(Mutex::new(Settings::load())),
             notice: Arc::default(),
             window: Arc::default(),
@@ -74,10 +80,16 @@ impl Shared {
         }
     }
 
+    /// Brings the window up with `how`, even if it is just being hidden at the start.
+    fn bring_up(&self, how: impl FnOnce(Window)) {
+        self.start_hidden.store(false, Ordering::SeqCst);
+        self.with_window(how);
+    }
+
     /// Shows a problem in the window and brings it up.
-    pub fn report(&self, notice: Notice) {
+    fn report(&self, notice: Notice) {
         self.set_notice(Some(notice));
-        self.with_window(Window::show);
+        self.bring_up(Window::show);
     }
 
     /// Carries out a command from the command line or the tray.
@@ -85,7 +97,14 @@ impl Shared {
         let ok = match command {
             Command::Start { when, action, force } => {
                 let s = self.settings().clone();
-                self.engine.start(when, action.unwrap_or(s.action), force.unwrap_or(s.force))
+                // The switch for a saved "force" is greyed out if the saved action cannot use it.
+                let force = force.unwrap_or(s.force && s.action.can_force());
+                let ok = self.engine.start(when, action.unwrap_or(s.action), force);
+                // Too short for the later warning, so show it right away.
+                if ok && self.in_last_minute() {
+                    self.bring_up(Window::show_warning);
+                }
+                ok
             }
             Command::Add(extra) => self.engine.add(extra),
             Command::Cancel => {
@@ -93,7 +112,7 @@ impl Shared {
                 true
             }
             Command::Show => {
-                self.with_window(Window::show);
+                self.bring_up(Window::show);
                 true
             }
             Command::Tray => true,
@@ -106,11 +125,20 @@ impl Shared {
         }
     }
 
+    pub fn in_last_minute(&self) -> bool {
+        self.engine.timer().is_some_and(|t| t.remaining(SystemTime::now()) <= WARN_BEFORE)
+    }
+
     /// Watches the deadline. Independent of the window, which may be hidden.
     fn work(&self) {
+        let mut last = (SystemTime::now(), Instant::now());
         loop {
+            let now = (SystemTime::now(), Instant::now());
+            // `Instant` also counts while the PC sleeps, so a difference means the clock was set.
+            self.engine.follow_clock(last.0 + (now.1 - last.1), now.0);
+            last = now;
             match self.engine.tick(SystemTime::now()) {
-                Some(Event::Warn) => self.with_window(Window::show_warning),
+                Some(Event::Warn) => self.bring_up(Window::show_warning),
                 Some(Event::Missed) => self.report(Notice::Missed),
                 Some(Event::Fire(t)) => match win::execute(t.action, t.force) {
                     Ok(()) => self.with_window(|_| ()),
@@ -134,7 +162,11 @@ fn main() {
     };
     match command {
         Command::Cancel => return,
-        Command::Add(_) => fail("There is no running timer to postpone."),
+        Command::Add(_) => {
+            // Otherwise a later launch would hand its command to this dialog.
+            drop(server);
+            fail("There is no running timer to postpone.")
+        }
         _ => {}
     }
 
@@ -142,9 +174,12 @@ fn main() {
     shared.run(command);
     let hidden = match command {
         Command::Tray => true,
-        Command::Start { .. } => shared.settings().hide_on_start,
+        Command::Start { .. } => {
+            shared.settings().hide_on_start && shared.notice().is_none() && !shared.in_last_minute()
+        }
         _ => false,
-    } && shared.notice().is_none();
+    };
+    shared.start_hidden.store(hidden, Ordering::SeqCst);
 
     let s = shared.clone();
     server.serve(move |args| {
@@ -157,7 +192,7 @@ fn main() {
     let s = shared.clone();
     thread::spawn(move || s.work());
 
-    if let Err(e) = app::run(shared, hidden) {
+    if let Err(e) = app::run(shared) {
         fail(&format!("Could not open the window: {e}"));
     }
 }

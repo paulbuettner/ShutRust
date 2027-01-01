@@ -64,6 +64,8 @@ pub struct Timer {
     pub deadline: SystemTime,
     pub action: Action,
     pub force: bool,
+    /// Counts down a duration, as opposed to waiting for a time of day.
+    counts_down: bool,
     warned: bool,
 }
 
@@ -108,7 +110,8 @@ impl Engine {
         let Some(deadline) = when.deadline(now) else { return false };
         let started = SystemTime::from(now);
         let warned = deadline <= started + WARN_BEFORE;
-        *self.lock() = Some(Timer { started, deadline, action, force, warned });
+        *self.lock() =
+            Some(Timer { started, deadline, action, force, counts_down: matches!(when, When::In(_)), warned });
         true
     }
 
@@ -128,6 +131,19 @@ impl Engine {
     /// True if a timer was running.
     pub fn cancel(&self) -> bool {
         self.lock().take().is_some()
+    }
+
+    /// Moves a countdown along when the PC's clock was set from `expected` to `now`.
+    pub fn follow_clock(&self, expected: SystemTime, now: SystemTime) {
+        const TOLERANCE: Duration = Duration::from_secs(5);
+        let shift = |t: SystemTime| match now.duration_since(expected) {
+            Ok(ahead) => t + ahead,
+            Err(behind) => t - behind.duration(),
+        };
+        let off = now.duration_since(expected).unwrap_or_else(|e| e.duration());
+        if let Some(t) = self.lock().as_mut().filter(|t| t.counts_down && off > TOLERANCE) {
+            (t.started, t.deadline) = (shift(t.started), shift(t.deadline));
+        }
     }
 
     /// Called a few times per second by the worker thread.
@@ -382,6 +398,24 @@ mod tests {
         let deadline = e.timer().unwrap().deadline;
         assert_eq!(e.tick(deadline + secs(3600)), Some(Event::Missed));
         assert_eq!(e.timer(), None);
+    }
+
+    #[test]
+    fn setting_the_clock_moves_only_countdowns() {
+        let e = Engine::default();
+        e.start(When::In(secs(600)), Action::Shutdown, false);
+        let t = e.timer().unwrap();
+        e.follow_clock(t.started, t.started + secs(3600));
+        assert_eq!(e.timer().unwrap().deadline, t.deadline + secs(3600));
+        e.follow_clock(t.started, t.started - secs(7200));
+        assert_eq!(e.timer().unwrap().deadline, t.deadline - secs(3600));
+        e.follow_clock(t.started, t.started + secs(2));
+        assert_eq!(e.timer().unwrap().deadline, t.deadline - secs(3600));
+
+        e.start(When::At(NaiveTime::MIN), Action::Shutdown, false);
+        let t = e.timer().unwrap();
+        e.follow_clock(t.started, t.started + secs(3600));
+        assert_eq!(e.timer(), Some(t));
     }
 
     #[test]

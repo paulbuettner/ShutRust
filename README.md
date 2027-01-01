@@ -10,7 +10,7 @@ I use it with a cheap AliExpress Stream Deck, so everything also works from the 
 
 - Shut down, restart, sleep, hibernate or sign out
 - After a duration (presets or your own) or at a time of day
-- Live countdown in the window and in the tray icon
+- Live countdown in the window and when pointing at the tray icon
 - Postpone or cancel a running timer, with a warning one minute before the end
 - Optional: force apps to close. Off by default, so Windows still asks about unsaved work
 - German and English, dark and light theme, always on top, start with Windows

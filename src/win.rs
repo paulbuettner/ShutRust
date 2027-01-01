@@ -34,7 +34,7 @@ use windows_sys::{
         Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_INBOUND, SECURITY_IDENTIFICATION},
         System::{
             Pipes::{ConnectNamedPipe, CreateNamedPipeW, PIPE_REJECT_REMOTE_CLIENTS, PIPE_UNLIMITED_INSTANCES},
-            Power::SetSuspendState,
+            Power::{GetPwrCapabilities, SYSTEM_POWER_CAPABILITIES, SetSuspendState},
             Registry::{HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW},
             SystemInformation::GetSystemDirectoryW,
             SystemServices::LANG_GERMAN,
@@ -42,10 +42,10 @@ use windows_sys::{
             WindowsProgramming::GetUserNameW,
         },
         UI::WindowsAndMessaging::{
-            ASFW_ANY, AllowSetForegroundWindow, GWL_EXSTYLE, GetWindowLongW, HWND_NOTOPMOST, HWND_TOPMOST, IsIconic,
-            MB_ICONERROR, MB_SETFOREGROUND, MessageBoxW, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWNA, SW_SHOWNOACTIVATE,
-            SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow, SetWindowPos,
-            ShowWindowAsync, WS_EX_TOPMOST,
+            ASFW_ANY, AllowSetForegroundWindow, GWL_EXSTYLE, GetWindowLongW, HWND_BROADCAST, HWND_NOTOPMOST,
+            HWND_TOPMOST, IsIconic, MB_ICONERROR, MB_SETFOREGROUND, MessageBoxW, SC_MONITORPOWER, SW_HIDE, SW_RESTORE,
+            SW_SHOW, SW_SHOWNA, SW_SHOWNOACTIVATE, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+            SendNotifyMessageW, SetForegroundWindow, SetWindowPos, ShowWindowAsync, WM_SYSCOMMAND, WS_EX_TOPMOST,
         },
     },
     core::{PCWSTR, w},
@@ -118,6 +118,13 @@ fn run_shutdown(args: &[&str]) -> io::Result<()> {
 }
 
 fn sleep() -> io::Result<()> {
+    let mut power = SYSTEM_POWER_CAPABILITIES::default();
+    if unsafe { GetPwrCapabilities(&mut power) } != 0 && power.AoAc != 0 {
+        // Modern Standby has no call of its own: it begins when the display is turned off.
+        const OFF: isize = 2;
+        let sent = unsafe { SendNotifyMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER as usize, OFF) };
+        return if sent == 0 { Err(io::Error::last_os_error()) } else { Ok(()) };
+    }
     enable_shutdown_privilege()?;
     if unsafe { SetSuspendState(0, 0, 0) } == 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
 }
