@@ -2,7 +2,7 @@
 
 A small shutdown timer for Windows 10 and 11: one exe, no installer, no runtime. Written in Rust.
 
-I use it with a cheap AliExpress Stream Deck, so everything also works from the command line.
+Everything also works from the command line, for example for shortcuts or macro keys.
 
 ![Window](docs/window.png)
 
@@ -20,7 +20,7 @@ Good to know:
 - The app itself keeps the time. Quitting it from the tray cancels the timer; closing the window does not.
 - If the PC was asleep when the time ran out, nothing happens on wake-up.
 
-## Command line / Stream Deck
+## Command line
 
 If the app is already running, the command goes to the running one.
 
