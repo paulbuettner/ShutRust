@@ -26,6 +26,7 @@ use windows_sys::{
             WIN32_ERROR,
         },
         Globalization::GetUserDefaultUILanguage,
+        Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute},
         Security::{
             AdjustTokenPrivileges, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED, SE_SHUTDOWN_NAME,
             TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES,
@@ -239,6 +240,12 @@ impl Window {
 
     pub fn hide(self) {
         unsafe { ShowWindowAsync(self.hwnd(), SW_HIDE) };
+    }
+
+    /// Keeps a shown window off the screen and the task bar. Cosmetic, so a failure is ignored.
+    pub fn cloak(self, on: bool) {
+        let on = i32::from(on);
+        unsafe { DwmSetWindowAttribute(self.hwnd(), DWMWA_CLOAK as u32, (&raw const on).cast(), 4) };
     }
 
     /// Briefly topmost, as a background app may not pass the active window otherwise.
