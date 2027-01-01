@@ -39,8 +39,10 @@ ShutRust turns your PC off when you want it to: after a while or at a time of da
 
 ## Install
 
-1. Open the latest successful run under [Actions](../../actions) and download `ShutRust`. You need to be signed in to GitHub.
-2. Unpack `shutrust.exe` to a folder of your choice and start it.
+1. Download `shutrust.exe` from the newest [release](../../releases).
+2. Put it in a folder of your choice and start it.
+
+The exe is not signed, so Windows may warn you on the first start. Choose "More info", then "Run anyway".
 
 **Updating from the old shutdown timer:** Quit the old app, then turn on "Start with Windows" in the settings. That replaces the old autostart entry.
 
