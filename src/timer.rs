@@ -226,12 +226,12 @@ pub enum Command {
 }
 
 pub const USAGE: &str = "\
-shutdown-timer                       open the window
-shutdown-timer 1h30                  start a timer (90, 45s, 90m, 2h, 1h30, 1:30)
-shutdown-timer --at 23:30            start a timer for a time of day
-shutdown-timer --add 15              postpone the running timer
-shutdown-timer --cancel              cancel the running timer
-shutdown-timer --tray                start hidden in the tray
+shutrust                       open the window
+shutrust 1h30                  start a timer (90, 45s, 90m, 2h, 1h30, 1:30)
+shutrust --at 23:30            start a timer for a time of day
+shutrust --add 15              postpone the running timer
+shutrust --cancel              cancel the running timer
+shutrust --tray                start hidden in the tray
 
 Options for a timer:
 --shutdown  --restart  --sleep  --hibernate  --sign-out

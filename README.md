@@ -1,54 +1,88 @@
-# Simple Shutdown Timer
+<p align="center"><img src="assets/banner.png" alt="ShutRust: the shutdown timer for Windows. One small exe, written in Rust."></p>
 
-A small shutdown timer for Windows 10 and 11: one exe, no installer, no runtime. Written in Rust.
+<p align="center">
+  <a href="../../actions/workflows/build.yml"><img src="../../actions/workflows/build.yml/badge.svg?branch=main" alt="Build status"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-1b86a8" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/built%20with-Rust-de783c" alt="Built with Rust">
+  <img src="https://img.shields.io/badge/languages-Deutsch%20%2F%20English-2f7d32" alt="German and English">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-555" alt="MIT license"></a>
+</p>
 
-Everything also works from the command line, for example for shortcuts or macro keys.
+<p align="center">
+  <a href="#features">Features</a> · <a href="#install">Install</a> · <a href="#command-line">Command line</a> · <a href="#kurz-auf-deutsch">Kurz auf Deutsch</a> · <a href="#for-developers">For developers</a>
+</p>
 
-![Window](docs/window.png)
+ShutRust turns your PC off when you want it to: after a while or at a time of day. No installer, no runtime, no account.
+
+> [!NOTE]
+> **Version 1.0.0, in testing.** The automated tests pass on Windows. Shutting down, sleep and the tray icon still need a test on a real PC.
 
 ## Features
 
-- Shut down, restart, sleep, hibernate or sign out
-- After a duration (presets or your own) or at a time of day
-- Live countdown in the window and when pointing at the tray icon
-- Postpone or cancel a running timer, with a warning one minute before the end
-- Optional: force apps to close. Off by default, so Windows still asks about unsaved work
-- German and English, dark and light theme, always on top, start with Windows
+| Timer | Actions |
+|---|---|
+| Start with one click on a preset, set your own duration or pick a time of day. Postpone or cancel at any time. | Shut down, restart, sleep, hibernate or sign out. |
+| **No lost work** | **Always in view** |
+| Windows still asks about unsaved work, unless you choose to force apps to close. One minute before the end the window comes up. | Live countdown with a chart, or hidden in the tray. Dark and light theme, always on top, start with Windows. |
 
-Good to know:
+<table>
+<tr>
+<td><img src="assets/timer.png" alt="Choosing a duration and an action, dark theme"></td>
+<td><img src="assets/light.png" alt="The same view in German with the light theme"></td>
+</tr>
+</table>
 
-- The app itself keeps the time. Quitting it from the tray cancels the timer; closing the window does not.
+**Good to know**
+
+- The app itself keeps the time. Quitting it from the tray cancels the timer, closing the window does not.
 - If the PC was asleep when the time ran out, nothing happens on wake-up.
+
+## Install
+
+1. Open the latest successful run under [Actions](../../actions) and download `ShutRust`. You need to be signed in to GitHub.
+2. Unpack `shutrust.exe` to a folder of your choice and start it.
+
+**Updating from the old shutdown timer:** Quit the old app, then turn on "Start with Windows" in the settings. That replaces the old autostart entry.
 
 ## Command line
 
-If the app is already running, the command goes to the running one.
+Good for shortcuts and macro keys. If ShutRust is already running, the command goes to the running one.
 
 | Command | Effect |
 |---|---|
-| `shutdown-timer.exe` | open the window |
-| `shutdown-timer.exe 1h30` | start a timer (`90`, `45s`, `90m`, `2h`, `1h30`, `1:30`; a plain number is minutes) |
-| `shutdown-timer.exe --at 23:30` | start a timer for a time of day |
-| `shutdown-timer.exe --add 15` | postpone the running timer |
-| `shutdown-timer.exe --cancel` | cancel the running timer |
-| `shutdown-timer.exe --tray` | start hidden in the tray |
+| `shutrust.exe` | open the window |
+| `shutrust.exe 1h30` | start a timer (`90`, `45s`, `90m`, `2h`, `1h30`, `1:30`; a plain number is minutes) |
+| `shutrust.exe --at 23:30` | start a timer for a time of day |
+| `shutrust.exe --add 15` | postpone the running timer |
+| `shutrust.exe --cancel` | cancel the running timer |
+| `shutrust.exe --tray` | start hidden in the tray |
 
 A timer takes `--shutdown`, `--restart`, `--sleep`, `--hibernate` or `--sign-out`, and `--force` or `--no-force`.
-Without them, the choice last made in the app is used. Example: `shutdown-timer.exe 2h --restart --force`
+Without them, the choice last made in the app is used. Example: `shutrust.exe 2h --restart --force`
 
-## Updating from 0.x
+## Kurz auf Deutsch
 
-Quit the old app, then turn on "Start with Windows" again in the settings. That replaces the old autostart entry.
+**ShutRust** ist ein kleiner Shutdown-Timer für Windows 10 und 11. Er fährt den PC nach einer Dauer oder zu einer Uhrzeit herunter, startet ihn neu, versetzt ihn in den Energiespar- oder Ruhezustand oder meldet dich ab. Ein laufender Timer lässt sich verschieben oder abbrechen, und eine Minute vorher kommt das Fenster nach vorn. Die Oberfläche gibt es auf Deutsch und Englisch, umstellen kannst du sie in den Einstellungen.
 
-## Build
+## For developers
 
 Install [Rust](https://rustup.rs), then:
 
-```
+```bash
 cargo test
 cargo build --release
 ```
 
-The exe is `target\release\shutdown-timer.exe`. Debug builds only print what they would do instead of powering off.
+The exe is `target\release\shutrust.exe`. Debug builds only print what they would do instead of powering off. Development happens on the branch `dev`.
 
-Settings are stored in `%APPDATA%\PsShutdownTimer\settings.json`.
+| Path | Content |
+|---|---|
+| `src/timer.rs` | Timer logic and command line, free of Windows calls |
+| `src/app.rs` | The window |
+| `src/tray.rs`, `src/win.rs` | Tray icon and everything that talks to Windows |
+| `src/settings.rs` | Settings, stored in `%APPDATA%\ShutRust\settings.json` |
+| `assets/` | Logo and pictures |
+
+## License
+
+MIT, see [LICENSE](LICENSE). Not affiliated with the Rust Foundation or Microsoft.

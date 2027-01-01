@@ -23,7 +23,7 @@ use crate::{
     win::{self, Window},
 };
 
-const TITLE: &str = "P's Shutdown Timer";
+const TITLE: &str = "ShutRust";
 const SIZE: Vec2 = vec2(700.0, 460.0);
 /// Width of the icon rail, height of the status bar.
 const RAIL: f32 = 52.0;
@@ -350,7 +350,7 @@ impl App {
         let (p, lang) = (palette(ui), self.lang());
         ui.painter().vline(area.right(), area.y_range(), Stroke::new(1.0, p.border));
         let item = |y: f32| Rect::from_center_size(pos2(area.center().x, y), vec2(40.0, 36.0));
-        ui.painter().extend(power_icon(item(area.top() + 32.0).center(), Stroke::new(2.6, p.warn)));
+        ui.painter().extend(logo(item(area.top() + 32.0).center(), p));
         ui.painter().hline(area.x_range(), area.top() + 62.0, Stroke::new(1.0, p.border));
 
         let (first, second) = (item(area.top() + 88.0), item(area.top() + 128.0));
@@ -397,7 +397,9 @@ impl App {
         let put = |x: f32, text: &str, color| {
             ui.painter().text(pos2(x, y), Align2::LEFT_CENTER, text, regular(SMALL), color).right()
         };
-        let x = put(area.left() + MARGIN, concat!("v", env!("CARGO_PKG_VERSION")), p.muted) + 12.0;
+        let x = put(area.left() + MARGIN, "Shut", p.text);
+        let x = put(x, "Rust", p.warn) + 5.0;
+        let x = put(x, env!("CARGO_PKG_VERSION"), p.muted) + 12.0;
         ui.painter().vline(x, area.y_range(), Stroke::new(1.0, p.border));
         ui.painter().circle_filled(pos2(x + 15.0, y), 3.0, color);
         let x = put(x + 23.0, state, color);
@@ -999,9 +1001,17 @@ fn gear_icon(c: Pos2, s: Stroke) -> Vec<Shape> {
 }
 
 /// The symbol of the app icon.
-fn power_icon(c: Pos2, s: Stroke) -> Vec<Shape> {
-    let arc = (0..=40).map(|i| c + 9.0 * Vec2::angled((0.12 + 0.76 * i as f32 / 40.0 - 0.25) * TAU));
-    vec![Shape::line(arc.collect(), s), Shape::line_segment([c - vec2(0.0, 11.0), c - vec2(0.0, 1.0)], s)]
+/// assets/logo.svg without its background: a power symbol that is also a clock running down.
+fn logo(c: Pos2, p: &Palette) -> Vec<Shape> {
+    let arc = |from: f32, to: f32, color: Color32| {
+        let points = (0..=40).map(|i| c + 10.0 * Vec2::angled((from + (to - from) * i as f32 / 40.0 - 0.25) * TAU));
+        Shape::line(points.collect(), Stroke::new(3.0, color))
+    };
+    vec![
+        arc(0.1, 0.33, p.warn.gamma_multiply(0.35)),
+        arc(0.33, 0.9, p.warn),
+        Shape::line(vec![c - vec2(0.0, 13.0), c, c + vec2(4.7, 3.3)], Stroke::new(3.0, p.text)),
+    ]
 }
 
 #[cfg(test)]

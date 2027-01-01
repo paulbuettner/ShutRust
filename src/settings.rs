@@ -1,4 +1,4 @@
-//! User settings, stored as JSON in %APPDATA%\PsShutdownTimer.
+//! User settings, stored as JSON in %APPDATA%\ShutRust.
 
 use std::{env, fs, io, path::PathBuf};
 
@@ -68,7 +68,7 @@ impl Default for Settings {
 }
 
 fn path() -> Option<PathBuf> {
-    Some(PathBuf::from(env::var_os("APPDATA")?).join("PsShutdownTimer").join("settings.json"))
+    Some(PathBuf::from(env::var_os("APPDATA")?).join("ShutRust").join("settings.json"))
 }
 
 impl Settings {

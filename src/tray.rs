@@ -132,7 +132,7 @@ fn menu(lang: Lang, running: bool) -> Option<Menu> {
 fn tooltip(lang: Lang, timer: Option<Timer>, now: SystemTime) -> String {
     match timer {
         Some(t) => format!("{} in {}", lang.action(t.action), timer::format_remaining(t.remaining(now))),
-        None => "P's Shutdown Timer".into(),
+        None => "ShutRust".into(),
     }
 }
 
@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn tooltip_text() {
         let engine = Engine::default();
-        assert_eq!(tooltip(Lang::De, None, SystemTime::now()), "P's Shutdown Timer");
+        assert_eq!(tooltip(Lang::De, None, SystemTime::now()), "ShutRust");
         engine.start(When::In(Duration::from_secs(3909)), Action::Shutdown, false);
         let timer = engine.timer();
         let now = timer.unwrap().started;

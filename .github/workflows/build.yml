@@ -20,5 +20,5 @@ jobs:
       - run: cargo build --locked --release
       - uses: actions/upload-artifact@v7
         with:
-          name: shutdown-timer
-          path: target/release/shutdown-timer.exe
+          name: ShutRust
+          path: target/release/shutrust.exe

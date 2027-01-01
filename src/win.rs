@@ -54,8 +54,9 @@ use windows_sys::{
 use crate::timer::Action;
 
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-/// Same name as in version 0.x, so its entry gets replaced.
-const RUN_VALUE: &str = "PsShutdownTimer";
+const RUN_VALUE: &str = "ShutRust";
+/// The entry of versions before the app was renamed.
+const OLD_RUN_VALUE: &str = "PsShutdownTimer";
 
 /// More than any valid command line needs.
 const MAX_MESSAGE: u64 = 4096;
@@ -154,6 +155,7 @@ pub fn autostart_enabled() -> bool {
 }
 
 pub fn set_autostart(on: bool) -> io::Result<()> {
+    delete_run_entry(OLD_RUN_VALUE)?;
     if on { set_run_entry(RUN_VALUE, &run_command()?) } else { delete_run_entry(RUN_VALUE) }
 }
 
@@ -212,7 +214,7 @@ pub fn system_is_german() -> bool {
 /// Blocking error dialog.
 pub fn error_box(text: &str) {
     let flags = MB_ICONERROR | MB_SETFOREGROUND;
-    unsafe { MessageBoxW(null_mut(), wide(text).as_ptr(), w!("P's Shutdown Timer"), flags) };
+    unsafe { MessageBoxW(null_mut(), wide(text).as_ptr(), w!("ShutRust"), flags) };
 }
 
 /// The app window, usable from any thread, also while it is hidden.
@@ -289,7 +291,7 @@ pub fn claim_instance(args: &[String]) -> io::Result<Instance> {
     if unsafe { GetUserNameW(buf.as_mut_ptr(), &mut len) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    let mut name = OsString::from(r"\\.\pipe\PsShutdownTimer-");
+    let mut name = OsString::from(r"\\.\pipe\ShutRust-");
     // `len` includes the terminator.
     name.push(OsString::from_wide(&buf[..len as usize - 1]));
     claim_pipe(name, args)
@@ -404,7 +406,7 @@ mod tests {
 
     #[test]
     fn autostart_entry() {
-        let name = "PsShutdownTimer-test";
+        let name = "ShutRust-test";
         let ours = run_command().unwrap();
         delete_run_entry(name).unwrap();
         assert!(!run_entry_is(name, &ours));
@@ -421,7 +423,7 @@ mod tests {
 
     #[test]
     fn pipe_round_trip() {
-        let name = OsString::from(format!(r"\\.\pipe\PsShutdownTimer-test-{}", process::id()));
+        let name = OsString::from(format!(r"\\.\pipe\ShutRust-test-{}", process::id()));
         let Instance::First(server) = claim_pipe(name.clone(), &[]).unwrap() else { panic!("pipe taken") };
         let forward = |args: &[&str]| {
             let args: Vec<_> = args.iter().map(ToString::to_string).collect();
