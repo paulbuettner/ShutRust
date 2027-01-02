@@ -26,10 +26,11 @@ function Get-InstalledCount {
 Invoke-Msi '/i' $Msi
 Assert (Test-Path $exe) 'the exe is installed'
 Assert (Test-Path $link) 'the start menu entry exists'
-Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
-    Where-Object { $_.GetValue('DisplayName') -eq 'ShutRust' } | Out-String | Write-Host
 Assert ((Get-InstalledCount) -eq 1) 'Windows lists the app once'
 Assert (-not (Get-Process shutrust -ErrorAction SilentlyContinue)) 'a silent install does not start the app'
+$installer = New-Object -ComObject WindowsInstaller.Installer
+$product = @($installer.RelatedProducts('{49EE3474-BE37-47FA-A63E-ECC9EE0466A1}'))[0]
+Assert ($installer.ProductInfo($product, 'AssignmentType') -eq '0') 'the install is for this user only'
 
 if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
 Set-ItemProperty $run ShutRust "`"$exe`" --tray"
@@ -54,3 +55,18 @@ Set-ItemProperty $run ShutRust '"C:\portable\shutrust.exe" --tray'
 Invoke-Msi '/x' $Msi
 Assert ($null -ne (Get-Autostart)) 'the autostart entry of a portable copy stays'
 Remove-ItemProperty $run ShutRust
+
+# A silent install cannot ask for administrator rights, so it only works if it needs none.
+$name = 'shutrust-test'
+$password = ConvertTo-SecureString "Aa1!$(New-Guid)" -AsPlainText -Force
+New-LocalUser $name -Password $password | Out-Null
+Add-LocalGroupMember -SID S-1-5-32-545 -Member $name -ErrorAction SilentlyContinue
+$public = "$env:PUBLIC\shutrust-test.msi"
+Copy-Item $Msi $public
+$user = New-Object pscredential $name, $password
+$setup = Start-Process msiexec -ArgumentList "/i `"$public`" /qn /norestart" -Credential $user -LoadUserProfile -WorkingDirectory $env:PUBLIC -PassThru
+$null = $setup.Handle
+if (-not $setup.WaitForExit(60000)) { throw 'msiexec hangs for a standard user' }
+Write-Host "msiexec as a standard user ended with $($setup.ExitCode)"
+$found = Get-Item "$env:SystemDrive\Users\$name*\AppData\Local\Programs\ShutRust\shutrust.exe" -ErrorAction SilentlyContinue
+Assert ($null -ne $found) 'a user without administrator rights can install'
