@@ -57,6 +57,10 @@ Assert ($null -ne (Get-Autostart)) 'the autostart entry of a portable copy stays
 Remove-ItemProperty $run ShutRust
 
 # A silent install cannot ask for administrator rights, so it only works if it needs none.
+# Windows Server blocks msi files for standard users by default; 0 is how Windows 10 and 11 behave.
+$policy = 'HKLM:\Software\Policies\Microsoft\Windows\Installer'
+if (-not (Test-Path $policy)) { New-Item $policy -Force | Out-Null }
+Set-ItemProperty $policy DisableMSI 0 -Type DWord
 $name = 'shutrust-test'
 $password = ConvertTo-SecureString "Aa1!$(New-Guid)" -AsPlainText -Force
 New-LocalUser $name -Password $password | Out-Null
