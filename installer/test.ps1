@@ -17,15 +17,18 @@ function Assert([bool] $ok, [string] $what) {
     Write-Host "ok: $what"
 }
 function Get-Autostart { (Get-ItemProperty $run -ErrorAction SilentlyContinue).ShutRust }
-function Get-Installed {
-    @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
-        Where-Object DisplayName -eq 'ShutRust')
+# The products Windows Installer knows under the UpgradeCode from shutrust.wxs.
+function Get-InstalledCount {
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    @($installer.RelatedProducts('{49EE3474-BE37-47FA-A63E-ECC9EE0466A1}')).Count
 }
 
 Invoke-Msi '/i' $Msi
 Assert (Test-Path $exe) 'the exe is installed'
 Assert (Test-Path $link) 'the start menu entry exists'
-Assert ((Get-Installed).Count -eq 1) 'Windows lists the app once'
+Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+    Where-Object { $_.GetValue('DisplayName') -eq 'ShutRust' } | Out-String | Write-Host
+Assert ((Get-InstalledCount) -eq 1) 'Windows lists the app once'
 Assert (-not (Get-Process shutrust -ErrorAction SilentlyContinue)) 'a silent install does not start the app'
 
 if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
@@ -37,14 +40,14 @@ Assert (-not $app.HasExited) 'the app runs'
 Invoke-Msi '/i' $NewerMsi
 Assert $app.HasExited 'the update stops the running app'
 Assert (Test-Path $exe) 'the exe is still there after the update'
-Assert ((Get-Installed).Count -eq 1) 'the update replaces the old version'
+Assert ((Get-InstalledCount) -eq 1) 'the update replaces the old version'
 Assert ($null -ne (Get-Autostart)) 'the update keeps the autostart entry'
 
 Invoke-Msi '/x' $NewerMsi
 Assert (-not (Test-Path (Split-Path $exe))) 'the folder is gone'
 Assert (-not (Test-Path $link)) 'the start menu entry is gone'
 Assert ($null -eq (Get-Autostart)) 'the autostart entry is gone'
-Assert ((Get-Installed).Count -eq 0) 'Windows no longer lists the app'
+Assert ((Get-InstalledCount) -eq 0) 'Windows no longer lists the app'
 
 Invoke-Msi '/i' $Msi
 Set-ItemProperty $run ShutRust '"C:\portable\shutrust.exe" --tray'
