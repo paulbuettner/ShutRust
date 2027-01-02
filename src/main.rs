@@ -153,6 +153,13 @@ impl Shared {
 
 fn main() {
     let args: Vec<String> = env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
+    // Only for the uninstaller, so it is not in the help. Keeps the entry of a copy elsewhere.
+    if args == ["--remove-autostart"] {
+        if win::autostart_enabled() {
+            let _ = win::set_autostart(false);
+        }
+        return;
+    }
     let command = timer::parse_args(&args).unwrap_or_else(|e| fail(&format!("{e}\n\n{}", timer::USAGE)));
 
     let server = match win::claim_instance(&args) {

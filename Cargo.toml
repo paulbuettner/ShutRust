@@ -1,6 +1,6 @@
 [package]
 name = "shutrust"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 description = "Shutdown timer for Windows with tray icon and command line"
 license = "MIT"

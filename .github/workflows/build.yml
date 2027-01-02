@@ -2,7 +2,8 @@ name: Build
 
 on:
   push:
-    branches: [main, dev]
+    branches: ["**"]
+    tags: ["v*"]
   pull_request:
 
 permissions:
@@ -18,7 +19,52 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --locked --release
+
+      - name: Package the portable exe and the installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = (cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match version $version in Cargo.toml"
+          }
+          # WiX 5 is the last version without a maintenance fee.
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.Util.wixext/5.0.2
+          $exe = 'target/release/shutrust.exe'
+          $build = 'build', 'installer/shutrust.wxs', '-arch', 'x64', '-ext', 'WixToolset.Util.wixext', '-pdbtype', 'none', '-d', "Exe=$exe"
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item $exe "dist/shutrust-$version-winx64-portable.exe"
+          wix @build -d "Version=$version" -o "dist/shutrust-$version-winx64-setup.msi"
+          wix @build -d 'Version=255.0.0' -o target/newer.msi
+
+      - name: Test the installer
+        shell: pwsh
+        run: installer/test.ps1 -Msi (Get-Item dist/*.msi) -NewerMsi (Get-Item target/newer.msi)
+
       - uses: actions/upload-artifact@v7
         with:
           name: ShutRust
-          path: target/release/shutrust.exe
+          path: dist/
+          if-no-files-found: error
+
+  # A tag such as v1.0.1 makes a draft release with both files. Publish it by hand.
+  release:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ShutRust
+          path: dist
+      - run: |
+          gh release view "$TAG" || gh release create "$TAG" --verify-tag --draft --generate-notes --title "ShutRust ${TAG#v}"
+          gh release upload "$TAG" dist/* --clobber

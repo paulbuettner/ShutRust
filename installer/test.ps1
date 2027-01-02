@@ -1,0 +1,53 @@
+# Installs, updates and uninstalls for real. Meant for CI.
+param([Parameter(Mandatory)] [string] $Msi, [Parameter(Mandatory)] [string] $NewerMsi)
+$ErrorActionPreference = 'Stop'
+
+$exe = "$env:LOCALAPPDATA\Programs\ShutRust\shutrust.exe"
+$link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\ShutRust.lnk"
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+
+function Invoke-Msi([string] $mode, [string] $file) {
+    $log = "$env:TEMP\shutrust-msi.log"
+    $code = (Start-Process msiexec -ArgumentList "$mode `"$file`" /qn /norestart /l*v `"$log`"" -Wait -PassThru).ExitCode
+    # Also fails on 3010, which would mean that a restart is needed.
+    if ($code -ne 0) { Get-Content $log | Write-Host; throw "msiexec $mode ended with $code" }
+}
+function Assert([bool] $ok, [string] $what) {
+    if (-not $ok) { throw "Failed: $what" }
+    Write-Host "ok: $what"
+}
+function Get-Autostart { (Get-ItemProperty $run -ErrorAction SilentlyContinue).ShutRust }
+function Get-Installed {
+    @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+        Where-Object DisplayName -eq 'ShutRust')
+}
+
+Invoke-Msi '/i' $Msi
+Assert (Test-Path $exe) 'the exe is installed'
+Assert (Test-Path $link) 'the start menu entry exists'
+Assert ((Get-Installed).Count -eq 1) 'Windows lists the app once'
+Assert (-not (Get-Process shutrust -ErrorAction SilentlyContinue)) 'a silent install does not start the app'
+
+if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
+Set-ItemProperty $run ShutRust "`"$exe`" --tray"
+$app = Start-Process $exe -ArgumentList '--tray' -PassThru
+Start-Sleep 2
+Assert (-not $app.HasExited) 'the app runs'
+
+Invoke-Msi '/i' $NewerMsi
+Assert $app.HasExited 'the update stops the running app'
+Assert (Test-Path $exe) 'the exe is still there after the update'
+Assert ((Get-Installed).Count -eq 1) 'the update replaces the old version'
+Assert ($null -ne (Get-Autostart)) 'the update keeps the autostart entry'
+
+Invoke-Msi '/x' $NewerMsi
+Assert (-not (Test-Path (Split-Path $exe))) 'the folder is gone'
+Assert (-not (Test-Path $link)) 'the start menu entry is gone'
+Assert ($null -eq (Get-Autostart)) 'the autostart entry is gone'
+Assert ((Get-Installed).Count -eq 0) 'Windows no longer lists the app'
+
+Invoke-Msi '/i' $Msi
+Set-ItemProperty $run ShutRust '"C:\portable\shutrust.exe" --tray'
+Invoke-Msi '/x' $Msi
+Assert ($null -ne (Get-Autostart)) 'the autostart entry of a portable copy stays'
+Remove-ItemProperty $run ShutRust

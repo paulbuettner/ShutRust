@@ -1,0 +1,50 @@
+<!-- Installs for the current user only, so Windows asks for no administrator rights.
+     Needs WiX 5 and the variables Version and Exe, see .github/workflows/build.yml. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- Never change the UpgradeCode: Windows finds older versions by it. -->
+  <Package Name="ShutRust" Manufacturer="Paul Buettner" Version="$(Version)" Language="1033"
+           UpgradeCode="49ee3474-be37-47fa-a63e-ecc9ee0466a1" Scope="perUser" InstallerVersion="500">
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of ShutRust is already installed. / Eine neuere Version von ShutRust ist bereits installiert." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/paulbuettner/ShutRust" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="ShutRust">
+          <Component>
+            <File Id="AppExe" Source="$(Exe)" Name="shutrust.exe" KeyPath="yes">
+              <Shortcut Id="StartMenu" Name="ShutRust" Directory="ProgramMenuFolder"
+                        WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+            </File>
+            <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <!-- The app stays in the tray when asked to close, which would block an update. -->
+    <Property Id="WixQuietExecCmdLine" Value=" " />
+    <SetProperty Id="WixQuietExecCmdLine" Value="&quot;[%SystemRoot]\System32\taskkill.exe&quot; /f /im shutrust.exe"
+                 Before="StopApp" Sequence="execute" Condition="WIX_UPGRADE_DETECTED OR Installed" />
+    <CustomAction Id="StopApp" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Return="ignore" />
+
+    <!-- The app removes its own autostart entry and leaves one of a portable copy alone. -->
+    <CustomAction Id="RemoveAutostart" FileRef="AppExe" ExeCommand="--remove-autostart" Return="ignore" />
+
+    <CustomAction Id="StartApp" FileRef="AppExe" ExeCommand="" Return="asyncNoWait" />
+
+    <InstallExecuteSequence>
+      <Custom Action="StopApp" Before="InstallValidate" Condition="WIX_UPGRADE_DETECTED OR Installed" />
+      <Custom Action="RemoveAutostart" After="InstallValidate"
+              Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <!-- Not for silent installs. -->
+      <Custom Action="StartApp" After="InstallFinalize" Condition="NOT Installed AND UILevel &gt;= 3" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

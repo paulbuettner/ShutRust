@@ -12,10 +12,10 @@
   <a href="#features">Features</a> · <a href="#install">Install</a> · <a href="#command-line">Command line</a> · <a href="#kurz-auf-deutsch">Kurz auf Deutsch</a> · <a href="#for-developers">For developers</a>
 </p>
 
-ShutRust turns your PC off when you want it to: after a while or at a time of day. No installer, no runtime, no account.
+ShutRust turns your PC off when you want it to: after a while or at a time of day. Portable or installed, no runtime, no account.
 
 > [!NOTE]
-> **Version 1.0.0, in testing.** The automated tests pass on Windows. Shutting down, sleep and the tray icon still need a test on a real PC.
+> **Version 1.0.1, in testing.** The automated tests pass on Windows. Shutting down, sleep and the tray icon still need a test on a real PC.
 
 ## Features
 
@@ -39,16 +39,25 @@ ShutRust turns your PC off when you want it to: after a while or at a time of da
 
 ## Install
 
-1. Download `shutrust.exe` from the newest [release](../../releases).
-2. Put it in a folder of your choice and start it.
+Every [release](../../releases) has two files. Both are for 64-bit Windows 10 and 11 and contain the same app:
 
-The exe is not signed, so Windows may warn you on the first start. Choose "More info", then "Run anyway".
+| File | For |
+|---|---|
+| `shutrust-<version>-winx64-setup.msi` | **Installing.** Adds ShutRust to the start menu and to the installed apps. Needs no administrator rights, as it installs only for you. |
+| `shutrust-<version>-winx64-portable.exe` | **Portable.** Put it in a folder of your choice and start it, nothing gets installed. |
+
+**Security warning on the first start:** The files are not signed yet, so Windows may show "Windows protected your PC". Choose "More info", then "Run anyway". With the installer this can only come up for the downloaded msi, not for the installed app.
+
+**Updating:** Run the newer msi, or replace the portable exe. The msi closes a running ShutRust, which cancels its timer. If "Start with Windows" is on and the portable exe has a new name or place, turn it on again.
+
+**Uninstalling:** Use the Windows settings. Your ShutRust settings stay in `%APPDATA%\ShutRust`.
 
 **Updating from the old shutdown timer:** Quit the old app, then turn on "Start with Windows" in the settings. That replaces the old autostart entry.
 
 ## Command line
 
 Good for shortcuts and macro keys. If ShutRust is already running, the command goes to the running one.
+The installed exe is `%LOCALAPPDATA%\Programs\ShutRust\shutrust.exe`. For the portable one, use its file name instead of `shutrust.exe`.
 
 | Command | Effect |
 |---|---|
@@ -66,6 +75,8 @@ Without them, the choice last made in the app is used. Example: `shutrust.exe 2h
 
 **ShutRust** ist ein kleiner Shutdown-Timer für Windows 10 und 11. Er fährt den PC nach einer Dauer oder zu einer Uhrzeit herunter, startet ihn neu, versetzt ihn in den Energiespar- oder Ruhezustand oder meldet dich ab. Ein laufender Timer lässt sich verschieben oder abbrechen, und eine Minute vorher kommt das Fenster nach vorn. Die Oberfläche gibt es auf Deutsch und Englisch, umstellen kannst du sie in den Einstellungen.
 
+Zum Installieren nimmst du die Datei `…-setup.msi`, ohne Installation läuft `…-portable.exe`. Meldet Windows beim ersten Start „Der Computer wurde durch Windows geschützt“, klick auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“. Das liegt an der fehlenden Signatur.
+
 ## For developers
 
 Install [Rust](https://rustup.rs), then:
@@ -77,12 +88,15 @@ cargo build --release
 
 The exe is `target\release\shutrust.exe`. Debug builds only print what they would do instead of powering off. Development happens on the branch `dev`.
 
+Every build on GitHub makes the portable exe and the msi. For a release, raise the version in `Cargo.toml` and push a matching tag such as `v1.0.1`: that makes a draft release with both files.
+
 | Path | Content |
 |---|---|
 | `src/timer.rs` | Timer logic and command line, free of Windows calls |
 | `src/app.rs` | The window |
 | `src/tray.rs`, `src/win.rs` | Tray icon and everything that talks to Windows |
 | `src/settings.rs` | Settings, stored in `%APPDATA%\ShutRust\settings.json` |
+| `installer/` | The msi and its test |
 | `assets/` | Logo and pictures |
 
 ## License
